@@ -7,6 +7,7 @@ from .items import lucid_dreams_by_type
 
 class GoalDifficulty(Choice):
     """The lowest difficulty a winning run counts at for your goal. Winning on a harder difficulty also counts.
+    Checks that need a harder difficulty than your goal are left out of the seed.
     A win is reaching either ending: the Pure White Dream or the Starless Path."""
     display_name = "Goal Difficulty"
     option_deep_sleep = 1
@@ -26,7 +27,9 @@ class GoalTravelerCount(Range):
 
 class MasteryPacksPerTraveler(Range):
     """How many "Mastery: <Traveler>" items each Traveler has in the pool. 0 removes mastery from the pool.
-    Mastery items are always useful; remaining baseline slots stay Stardust."""
+    Mastery items are always useful; remaining baseline slots stay Stardust.
+    If a goal below Nightmare leaves too few checks for them all, you get fewer packs that each give more levels,
+    adding up to at least the same total."""
     display_name = "Mastery Packs per Traveler"
     range_start = 0
     range_end = 15
@@ -52,12 +55,14 @@ class StardustTotal(Range):
 
 class InRunItems(Toggle):
     """Fill new location slots with Map Blessings and Treasures. They land during solo or hosted runs;
-    if you join another player's game, they wait until you play solo or host."""
+    if you join another player's game, they wait until you play solo or host.
+    Goals below Nightmare have fewer checks, so fewer of these slots."""
     display_name = "In-run Items"
 
 
 class Traps(Toggle):
-    """Fill 20% of new location slots with Curse traps. They land during solo or hosted runs."""
+    """Fill 20% of new location slots with Curse traps. They land during solo or hosted runs.
+    Goals below Nightmare have fewer checks, so fewer of these slots."""
     display_name = "Traps"
 
 

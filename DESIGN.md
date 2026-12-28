@@ -35,6 +35,11 @@ Item/location IDs are frozen once a version is released: the extractor keeps eve
 - **Priority: Deep Sleep clears only.** Priority fill puts any player's progression there; all 135 clears pulled
   about half of a multiworld's progression into SoD runs. 45 still hold SoD's own progression (34, or 45 with every
   dream forced), and any win collects them.
+- **Nothing above the goal.** World clears on difficulties harder than `goal_difficulty` are absent from the seed, and so
+  is "Achievement: Vivid Dream" (a Nightmare win, the only achievement that depends on the difficulty) unless the goal is
+  Nightmare. No option. With default settings that leaves 256 checks for an Ominous Dream goal and 211 for Deep Sleep.
+  Harder runs still count for the goal and still send the easier clears; the server ignores the absent checks the mod
+  sends with them.
 - **Cumulative:** a clear on a higher difficulty also sends the same world's checks for every lower difficulty
   (Nightmare sends Nightmare, Ominous Dream and Deep Sleep).
 - **Loops:** worlds 1–4 of later loops send nothing. Limbo (`diffLimbo`) is its own difficulty id, which isn't one of the four
@@ -125,12 +130,17 @@ Mist (vanilla's starting Travelers), grouped as follows.
   (`push_precollected`): it appears in the spoiler's "Starting Items", and the server sends it to the mod as a received
   item from location −2. There's no option and no slot_data field.
 - **Déjà vu is untouched.**
-- **Baseline counts:** 34 progression + 131 useful (including 72 mastery) + 80 Stardust filler = 245, equal to the baseline location count.
+- **Baseline counts** (Nightmare goal)**:** 34 progression + 131 useful (including 72 mastery) + 80 Stardust filler = 245, equal to the baseline location count.
   With default wares and pilgrimage checks, the pool has 34 progression + 131 useful + 137 filler = 302.
 - **Mastery classification:** every Mastery item is useful under all options. It cannot be placed
   on excluded checks; mastery remains outside progression logic. Stardust remains filler.
   A solo seed needs at least `93 + 9 × mastery_packs_per_traveler` non-excluded checks (165 by default).
-- **Pool reward targets:** the default items alone give exactly **40 mastery on every Traveler** (issue #5) and
+- **Mastery packs are condensed to fit.** A goal below Nightmare can leave too few non-excluded checks for the configured
+  packs. The most that fit is `(checks − world-excluded checks − 93) ÷ 9` per Traveler, rounded down. Above that, the seed
+  uses that many packs and raises the pack value to `configured packs × configured value ÷ packs used`, rounded up, so
+  the total never drops: a Deep Sleep goal with 0 wares turns 8 × 5 into 6 × 7. The value may exceed the option's
+  maximum, so Universal Tracker must take it from slot_data without a range check. A Nightmare goal always fits. Checks the player excludes in the YAML aren't counted.
+- **Pool reward targets:** the default items alone give exactly **40 mastery on every Traveler** (issue #5; slightly more when condensed) and
   **54,000 Stardust** (issue #4). 40 is the level of each Traveler's last story episode (`TravelerStory_<T>_Main8`,
   read from the asset bundles), which unlocks the Starless Path ending (`unlocksPolarisEnding`); stars and star slots
   need at most 35. The Stardust covers everything it can buy: every star level, souvenir and star slot (53,415).
@@ -177,13 +187,13 @@ Win a run at `goal_difficulty` **or harder** with `goal_traveler_count` **differ
 
 | Option | Type | Default | Notes |
 |---|---|---|---|
-| `goal_difficulty` | choice: `deep_sleep`, `ominous_dream`, `nightmare` | `nightmare` | |
+| `goal_difficulty` | choice: `deep_sleep`, `ominous_dream`, `nightmare` | `nightmare` | Harder checks are absent (see "Locations") |
 | `goal_traveler_count` | range 1–9 | 9 | |
-| `mastery_packs_per_traveler` | range 0–15 | 8 | 0 removes mastery from the pool |
+| `mastery_packs_per_traveler` | range 0–15 | 8 | 0 removes mastery from the pool. Condensed into fewer, bigger packs if they don't fit (see "Items") |
 | `mastery_pack_value` | range 1–40 | 5 | levels per pack |
 | `stardust_total` | range 0–1,000,000 | 54,000 | Total Stardust divided exactly over the seed's Stardust slots |
-| `in_run_items` | toggle | off | New slots may hold Map Blessings and Treasures |
-| `traps` | toggle | off | 20% of new slots become Curse traps |
+| `in_run_items` | toggle | off | In-run slots may hold Map Blessings and Treasures |
+| `traps` | toggle | off | 20% of the in-run slots become Curse traps |
 | `jonas_wares` | range 0–100 | 30 | Number of Jonas's Wares (#8), host/solo only |
 | `passive_mastery` | toggle | on | See "Passive mastery" |
 | `death_link` | toggle | off | |
@@ -191,7 +201,7 @@ Win a run at `goal_difficulty` **or harder** with `goal_traveler_count` **differ
 | `forced_chaotic_lucid_dreams` | set of Chaotic Lucid Dream names | empty | See "Forced Lucid Dreams" |
 | `shuffle_star_requirements` | toggle | on | See "Shuffled star requirements" |
 
-`slot_data` must carry everything the mod needs: goal settings, mastery pack values, `stardust_total`,
+`slot_data` must carry everything the mod needs: goal settings, mastery pack count and value (as condensed), `stardust_total`,
 `stardust_item_count`, `in_run_items`, `traps`, `jonas_wares`, `passive_mastery`, death_link, the forced Lucid Dreams
 (`forced_lucid_dreams`: both sets' keys), the shuffled star requirements (`star_requirements`), the data version and
 the data hash.
@@ -302,9 +312,13 @@ Issue #7 is the shared infrastructure for #8–#12. The original 245 checks are 
 `jonas_wares` checks; #9 adds 9 shrines, 6 quests and 12 excluded artifacts. This gives
 57 new slots and 302 total checks with defaults. The enabled location list is built before regions and items.
 
-- Only the new slots take part in the in-run mix; the baseline's remaining slots (80 by default) stay Stardust.
-- With `traps` on, split new slots 20% curses / 80% remaining by largest-remainder rounding. Split curses by weights
-  Mild 3, Potent 2, Intense 1. With `in_run_items` on, split the remaining new slots by the following weights:
+- Only the **in-run slots** take part in the in-run mix; the other filler slots stay Stardust. With a Nightmare goal the
+  in-run slots are exactly the new slots, and the baseline's remaining slots (80 by default) stay Stardust. A lower goal
+  has fewer filler slots, so they keep the proportions the same settings give with a Nightmare goal (new slots : baseline
+  filler, by largest-remainder rounding with ties to in-run, using the configured Mastery packs). With defaults that is 57:80, so 38 of 91
+  filler slots for an Ominous Dream goal and 19 of 46 for Deep Sleep.
+- With `traps` on, split the in-run slots 20% curses / 80% remaining by largest-remainder rounding. Split curses by weights
+  Mild 3, Potent 2, Intense 1. With `in_run_items` on, split the remaining in-run slots by the following weights:
   each of 10 uncommon blessings 3; Totally Genuine Treasure Map 4; Treasure Map and Determination Shard 3 each;
   Cloak of Guidance and Clairvoyance 2 each; each of 3 common blessings 2; each of 2 rare blessings 1.
   Otherwise the remaining slots become Stardust. All in-run items are filler; curses are traps.

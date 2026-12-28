@@ -10,12 +10,14 @@ requires:
 
 Shape of Dreams:
   # Minimum winning difficulty for the goal. Values: deep_sleep, ominous_dream, nightmare. Default: nightmare.
+  # Checks that need a harder difficulty are left out of the seed.
   goal_difficulty: nightmare
 
   # Number of different Travelers needed for the goal. Integer: 1-9. Default: 9.
   goal_traveler_count: 9
 
   # Useful "Mastery: <Traveler>" items per Traveler. Integer: 0-15. Default: 8. 0 removes these items.
+  # If they don't all fit (goals below Nightmare only), you get fewer packs with more levels each.
   mastery_packs_per_traveler: 8
 
   # Mastery levels granted by each Mastery item. Integer: 1-40. Default: 5.
@@ -31,7 +33,7 @@ Shape of Dreams:
   in_run_items: false
 
   # Curse traps in about 20% of additional slots. Values: true, false. Default: false. Solo/host delivery.
-  # Independent of in_run_items.
+  # Independent of in_run_items. Goals below Nightmare have fewer additional slots.
   traps: false
 
   # Jonas's Archipelago ware checks. Integer: 0-100. Default: 30. Solo/host purchases; 0 disables them.
@@ -68,7 +70,7 @@ Shape of Dreams:
   # Optional Archipelago location settings. YAML lists of exact location names or group names; default: [].
   # Uncomment and edit to use. exclude_locations prevents progression and useful items on those checks.
   # priority_locations requests progression there; exclusions override priorities.
-  # exclude_locations: [Nightmare]
+  # exclude_locations: [Build-Dependent Achievements]
   # priority_locations: [Aurena]
   # Groups: Achievements, World Clears, Build-Dependent Achievements, Souvenirs, Jonas's Wares, Shrines,
   # Quests, Artifacts, Deep Sleep, Ominous Dream, Nightmare, Aurena, Bismuth, Cetus, Lacerta, Mist, Nachia,

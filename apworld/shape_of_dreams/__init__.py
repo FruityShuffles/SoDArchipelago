@@ -6,10 +6,10 @@ from worlds.AutoWorld import WebWorld, World
 from .data import GAME_DATA
 from .items import (GAME_NAME, STARDUST, SoDItem, item_name_groups, item_name_to_id, item_table,
                     lucid_dreams_by_type, mastery_item_names, travelers, unlock_item_counts)
-from .locations import (SoDLocation, location_id_to_alias, location_name_groups, location_name_to_id,
-                        location_table)
-from .options import SoDOptions, option_groups
-from .pool import new_slot_counts
+from .locations import (LocationData, SoDLocation, location_id_to_alias, location_name_groups,
+                        location_name_to_id, location_table)
+from .options import GoalDifficulty, SoDOptions, option_groups
+from .pool import condense_mastery, largest_remainder, new_slot_counts
 from .stars import shuffle_star_requirements
 
 # Completes on a Starless Path win, which needs a Traveler at mastery 40 (DESIGN.md "Logic", "Passive mastery").
@@ -20,7 +20,11 @@ NIGHTMARE_COPIES = max(d.copies_required for d in location_table.values())
 # Only these clears are priority: every priority location takes some player's progression, so more would pull a
 # multiworld's progression into SoD runs (DESIGN.md "Locations").
 PRIORITY_DIFFICULTY = "DEEP_SLEEP"
+# Same ranks as GoalDifficulty's values: world clears above the goal are absent (DESIGN.md "Locations").
+DIFFICULTY_RANKS = {d["key"]: d["rank"] for d in GAME_DATA["difficulties"]}
 BASE_LOCATION_KINDS = {"achievement", "world_clear", "souvenir"}
+BASE_LOCATION_COUNT = sum(data.kind in BASE_LOCATION_KINDS for data in location_table.values())
+UNLOCK_ITEM_COUNT = sum(unlock_item_counts.values()) - 2  # The starting Travelers' first copies aren't in the pool.
 
 
 class SoDWeb(WebWorld):
@@ -78,8 +82,34 @@ class ShapeOfDreamsWorld(World):
         # Universal Tracker drops precollected items and uses the starting items the server sends instead.
         self.starting_travelers = self.random.sample(sorted(travelers), 2)
         # Build once and use the same enabled checks for regions, rules and pool sizing.
-        self.enabled_locations = {name: data for name, data in location_table.items()
-                                  if data.kind != "ware" or data.number <= self.options.jonas_wares.value}
+        self.enabled_locations = {name: data for name, data in location_table.items() if self._is_enabled(data)}
+        self._size_pool()
+
+    def _is_enabled(self, data: LocationData) -> bool:
+        if data.kind == "ware":
+            return data.number <= self.options.jonas_wares.value
+        goal = self.options.goal_difficulty.value
+        if data.kind == "world_clear":
+            return DIFFICULTY_RANKS[data.difficulty] <= goal
+        return data.key != NIGHTMARE_DREAM_ACHIEVEMENT or goal == GoalDifficulty.option_nightmare
+
+    def _is_excluded(self, data: LocationData) -> bool:
+        # Souvenirs and artifacts come from random offers/finds, so they only ever hold filler. Without passive mastery
+        # only Mastery items reach 40, so the Starless Path check does too.
+        return data.kind in ("souvenir", "artifact") or (data.key == STARLESS_PATH_ACHIEVEMENT and
+                                                         not self.options.passive_mastery)
+
+    def _size_pool(self) -> None:
+        """Condenses the Mastery packs and splits the filler slots (DESIGN.md "Items", "In-run content foundation")."""
+        packs = self.options.mastery_packs_per_traveler.value
+        new_slots = sum(data.kind not in BASE_LOCATION_KINDS for data in self.enabled_locations.values())
+        # What the configured packs leave for Stardust with a Nightmare goal, whose proportions every goal keeps.
+        nightmare_stardust = BASE_LOCATION_COUNT - UNLOCK_ITEM_COUNT - len(travelers) * packs
+        usable = sum(not self._is_excluded(data) for data in self.enabled_locations.values())
+        self.mastery_packs, self.mastery_pack_value = condense_mastery(
+            packs, self.options.mastery_pack_value.value, (usable - UNLOCK_ITEM_COUNT) // len(travelers))
+        filler = len(self.enabled_locations) - UNLOCK_ITEM_COUNT - len(travelers) * self.mastery_packs
+        self.filler_slots = largest_remainder(filler, {"in_run": new_slots, "stardust": nightmare_stardust})
 
     def _apply_slot_data(self, slot_data: Dict[str, Any]) -> None:
         options = self.options
@@ -122,11 +152,7 @@ class ShapeOfDreamsWorld(World):
             location = SoDLocation(self.player, name, data.id, menu)
             if data.kind == "world_clear" and data.difficulty == PRIORITY_DIFFICULTY:
                 location.progress_type = LocationProgressType.PRIORITY
-            elif data.kind in ("souvenir", "artifact"):
-                # Souvenirs and artifacts come from random offers/finds, so they only ever hold filler.
-                location.progress_type = LocationProgressType.EXCLUDED
-            elif data.key == STARLESS_PATH_ACHIEVEMENT and not self.options.passive_mastery:
-                # Without passive mastery only Mastery items reach 40, so this check only ever holds filler.
+            elif self._is_excluded(data):
                 location.progress_type = LocationProgressType.EXCLUDED
             menu.locations.append(location)
 
@@ -144,14 +170,10 @@ class ShapeOfDreamsWorld(World):
             pool.remove(item)
             self.multiworld.push_precollected(item)
         for name in mastery_item_names:
-            pool += [self.create_item(name) for _ in range(self.options.mastery_packs_per_traveler.value)]
-        base_locations = sum(data.kind in BASE_LOCATION_KINDS for data in self.enabled_locations.values())
-        remaining = base_locations - len(pool)
-        if remaining < 0:
-            raise RuntimeError(f"{self.player_name}: {len(pool)} items don't fit in {base_locations} baseline locations")
-        pool += [self.create_item(STARDUST) for _ in range(remaining)]
-        new_slots = len(self.enabled_locations) - base_locations
-        for name, count in new_slot_counts(new_slots, bool(self.options.in_run_items), bool(self.options.traps)).items():
+            pool += [self.create_item(name) for _ in range(self.mastery_packs)]
+        pool += [self.create_item(STARDUST) for _ in range(self.filler_slots["stardust"])]
+        for name, count in new_slot_counts(self.filler_slots["in_run"], bool(self.options.in_run_items),
+                                           bool(self.options.traps)).items():
             pool += [self.create_item(name) for _ in range(count)]
         if not self._stardust_count_from_slot_data:
             self.stardust_item_count = sum(item.name == STARDUST for item in pool)
@@ -205,8 +227,8 @@ class ShapeOfDreamsWorld(World):
             "goal_difficulty": self.options.goal_difficulty.current_key,
             "goal_difficulty_rank": self.options.goal_difficulty.value,
             "goal_traveler_count": self.options.goal_traveler_count.value,
-            "mastery_packs_per_traveler": self.options.mastery_packs_per_traveler.value,
-            "mastery_pack_value": self.options.mastery_pack_value.value,
+            "mastery_packs_per_traveler": self.mastery_packs,
+            "mastery_pack_value": self.mastery_pack_value,
             "stardust_total": self.options.stardust_total.value,
             "stardust_item_count": self.stardust_item_count,
             "in_run_items": bool(self.options.in_run_items.value),

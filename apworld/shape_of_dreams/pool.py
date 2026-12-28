@@ -1,5 +1,5 @@
-"""Exact, deterministic allocation of the new slots; baseline filler stays Stardust."""
-from typing import Dict
+"""Exact, deterministic pool sizing: condensed Mastery packs and the in-run share of the filler."""
+from typing import Dict, Tuple
 
 from .items import STARDUST, curse_item_weights, in_run_item_weights
 
@@ -14,6 +14,13 @@ def largest_remainder(count: int, weights: Dict[str, int]) -> Dict[str, int]:
     for name in order[:count - sum(counts.values())]:
         counts[name] += 1
     return counts
+
+
+def condense_mastery(packs: int, value: int, room: int) -> Tuple[int, int]:
+    """Packs per Traveler and levels per pack when at most `room` packs fit; the total levels never drop."""
+    if packs <= room:
+        return packs, value
+    return room, -(-packs * value // room)
 
 
 def new_slot_counts(count: int, in_run_items: bool, traps: bool) -> Dict[str, int]:
