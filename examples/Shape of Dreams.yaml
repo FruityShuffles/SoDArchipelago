@@ -33,7 +33,7 @@ Shape of Dreams:
   in_run_items: false
 
   # Curse traps in about 20% of additional slots. Values: true, false. Default: false. Solo/host delivery.
-  # Independent of in_run_items. Goals below Nightmare have fewer additional slots.
+  # Independent of in_run_items.
   traps: false
 
   # Jonas's Archipelago ware checks. Integer: 0-100. Default: 30. Solo/host purchases; 0 disables them.

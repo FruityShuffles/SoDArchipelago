@@ -55,14 +55,12 @@ class StardustTotal(Range):
 
 class InRunItems(Toggle):
     """Fill new location slots with Map Blessings and Treasures. They land during solo or hosted runs;
-    if you join another player's game, they wait until you play solo or host.
-    Goals below Nightmare have fewer checks, so fewer of these slots."""
+    if you join another player's game, they wait until you play solo or host."""
     display_name = "In-run Items"
 
 
 class Traps(Toggle):
-    """Fill 20% of new location slots with Curse traps. They land during solo or hosted runs.
-    Goals below Nightmare have fewer checks, so fewer of these slots."""
+    """Fill 20% of new location slots with Curse traps. They land during solo or hosted runs."""
     display_name = "Traps"
 
 
