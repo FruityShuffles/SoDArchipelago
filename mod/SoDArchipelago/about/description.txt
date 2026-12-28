@@ -8,7 +8,7 @@ Each seed is played on its own fresh Shape of Dreams save profile, so your norma
 [h2]Options[/h2]
 The [url=https://github.com/FruityShuffles/SoDArchipelago/blob/main/apworld/shape_of_dreams/docs/en_Shape%20of%20Dreams.md#options]game info page[/url] explains how these choices change your game and how they work together. The [url=https://github.com/FruityShuffles/SoDArchipelago/blob/main/examples/Shape%20of%20Dreams.yaml]example YAML[/url] gives the exact setting names, accepted values and defaults.
 [list]
-[*][b]Goal:[/b] the lowest difficulty a win counts at (checks on harder difficulties are left out), and how many different Travelers must win (1-9).
+[*][b]Goal:[/b] the lowest difficulty a win counts at, and how many different Travelers must win (1-9).
 [*][b]Forced Lucid Dreams:[/b] pick Evil or Chaotic Lucid Dreams to be forced on in every run until you receive their item.
 [*][b]No passive mastery:[/b] runs earn no mastery, so it only comes from Mastery items.
 [*][b]Shuffled constellation stars:[/b] the mastery level each star needs is shuffled.
